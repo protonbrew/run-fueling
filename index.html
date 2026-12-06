@@ -221,8 +221,8 @@ footer{font-size:.78rem;color:var(--muted);text-align:center;margin-top:24px;lin
   <h2>Your plan</h2>
   <div class="stats">
     <div class="stat"><div class="k">Estimated total sweat loss</div><div class="v" id="oSweat">&mdash;</div><div class="u" id="oSweatRate">&mdash;</div></div>
-    <div class="stat"><div class="k">Allowable deficit at 2% body mass</div><div class="v" id="oDeficit">&mdash;</div><div class="u">ceiling, not a target</div></div>
-    <div class="stat hero"><div class="k">Recommended fluid intake</div><div class="v" id="oFluid">&mdash;</div><div class="u" id="oFluidRate">&mdash;</div></div>
+    <div class="stat"><div class="k">Allowable deficit at 2&ndash;3% body mass</div><div class="v" id="oDeficit">&mdash;</div><div class="u">ceiling, not a target</div></div>
+    <div class="stat hero"><div class="k">Recommended fluid intake (3% to 2% deficit)</div><div class="v" id="oFluid">&mdash;</div><div class="u" id="oFluidRate">&mdash;</div></div>
     <div class="stat"><div class="k">Aid station cups (~90 mL ingested each)</div><div class="v" id="oCups">&mdash;</div><div class="u">pinched V-spout technique</div></div>
     <div class="stat hero"><div class="k">Carbohydrate target</div><div class="v" id="oCarb">&mdash;</div><div class="u" id="oCarbRate">&mdash;</div></div>
     <div class="stat"><div class="k">Sodium target</div><div class="v" id="oSodium">&mdash;</div><div class="u" id="oSodiumRate">&mdash;</div></div>
@@ -355,8 +355,8 @@ footer{font-size:.78rem;color:var(--muted);text-align:center;margin-top:24px;lin
     <ul style="margin-top:0">
       <li><strong>Duration</strong> = distance &times; pace.</li>
       <li><strong>Adjusted sweat rate</strong> = baseline &times; (1 + 0.025 &times; (temp &minus; 18)), floored at 50% of baseline, then &times; 1.15 if the humidity or sun modifier is on.</li>
-      <li><strong>Allowable deficit</strong> = body mass &times; 0.02. Performance decrement becomes consistent beyond roughly 2 to 3% body mass loss, so this is an envelope you are permitted to finish inside, not a volume you must drink up to.</li>
-      <li><strong>Replacement need</strong> = sweat loss &minus; allowable deficit, floored at zero. This is deliberately conservative. It ignores metabolic water production and water liberated from glycogen breakdown, which together contribute in the order of 100 to 200 mL per hour, so real-world need is usually a little lower than shown.</li>
+      <li><strong>Allowable deficit</strong> = body mass &times; 0.02 to body mass &times; 0.03. Performance decrement becomes consistent beyond roughly 2 to 3% body mass loss, so this is an envelope you are permitted to finish inside, not a volume you must drink up to.</li>
+      <li><strong>Replacement need</strong> = sweat loss &minus; allowable deficit, floored at zero, shown as a range. The 2% deficit gives the upper intake figure and the 3% deficit the lower one. This is deliberately conservative. It ignores metabolic water production and water liberated from glycogen breakdown, which together contribute in the order of 100 to 200 mL per hour, so real-world need is usually a little lower than shown.</li>
       <li><strong>Absorption ceiling</strong> = 750 mL/hr. Gastric emptying of a low-carbohydrate fluid tops out around 600 to 1000 mL/hr and falls further with rising intensity and dehydration. The recommendation is capped here regardless of calculated need.</li>
       <li><strong>Carbohydrate</strong>: nil under 45 min; 15 to 30 g or a mouth rinse for 45 to 75 min; 30 to 60 g/hr beyond 75 min; 60 to 90 g/hr beyond 150 min, which requires a glucose and fructose blend to exceed the roughly 60 g/hr SGLT1 saturation point for glucose alone.</li>
       <li><strong>Sodium</strong>: not required under 90 min. Optional, up to 300 mg/hr, for 90 to 150 min. 300 to 600 mg/hr beyond 150 min, or earlier if estimated sweat loss reaches 2 L or it is 26&deg;C or hotter. Sodium intake does not prevent exercise-associated hyponatraemia in the face of over-drinking. Sweat sodium concentration varies roughly fourfold between individuals and cannot be estimated from a calculator.</li>
@@ -424,6 +424,7 @@ footer{font-size:.78rem;color:var(--muted);text-align:center;margin-top:24px;lin
   }
   function paceLabel(sec){ return Math.floor(sec/60) + ":" + pad(sec%60); }
   function round50(ml){ return Math.round(ml/50)*50; }
+  function rng(lo, hi){ return lo === hi ? String(hi) : lo + "-" + hi; }
   function round10(x){ return Math.round(x/10)*10; }
   function each(list, fn){ Array.prototype.forEach.call(list, fn); }
 
@@ -635,22 +636,28 @@ footer{font-size:.78rem;color:var(--muted);text-align:center;margin-top:24px;lin
     var tempFactor = Math.max(0.5, 1 + 0.025*(temp - 18));
     var rate   = SWEAT[sIdx].v * tempFactor * (sun ? 1.15 : 1);
     var sweatL = rate * hrs;
+    /* Deficit range: 2% body mass gives the upper intake bound, 3% the lower. */
     var maxDeficit = weight * 0.02;
+    var maxDeficitHi = weight * 0.03;
     var need   = Math.max(0, sweatL - maxDeficit);
+    var needLo = Math.max(0, sweatL - maxDeficitHi);
     var ceiling = hrs * CEILING_L_HR;
     var capped = need > ceiling;
     var recMl  = (capped ? ceiling : need) * 1000;
+    var recMlLo = Math.min(needLo, ceiling) * 1000;
     var mlHr   = recMl / hrs;
+    var mlHrLo = recMlLo / hrs;
     var cups   = recMl / CUP_ML;
+    var cupsLo = recMlLo / CUP_ML;
 
     $("oSweat").innerHTML = sweatL.toFixed(2) + ' <span class="u">L</span>';
     $("oSweatRate").textContent = "adjusted rate " + rate.toFixed(2) + " L/hr";
-    $("oDeficit").innerHTML = maxDeficit.toFixed(2) + ' <span class="u">L</span>';
-    $("oFluid").innerHTML = round50(recMl) + ' <span class="u">mL</span>';
+    $("oDeficit").innerHTML = maxDeficit.toFixed(2) + "-" + maxDeficitHi.toFixed(2) + ' <span class="u">L</span>';
+    $("oFluid").innerHTML = rng(round50(recMlLo), round50(recMl)) + ' <span class="u">mL</span>';
     $("oFluidRate").textContent = recMl > 0
-      ? "approx " + round50(mlHr) + " mL/hr" + (capped ? " (capped)" : "")
+      ? "approx " + rng(round50(mlHrLo), round50(mlHr)) + " mL/hr" + (capped ? " (capped)" : "")
       : "no planned intake required";
-    $("oCups").innerHTML = (recMl > 0 ? (Math.round(cups*10)/10) : 0) + ' <span class="u">cups</span>';
+    $("oCups").innerHTML = (recMl > 0 ? rng(Math.round(cupsLo*10)/10, Math.round(cups*10)/10) : 0) + ' <span class="u">cups</span>';
 
     /* carbohydrate */
     var cLo, cHi, cRate;
@@ -694,7 +701,7 @@ footer{font-size:.78rem;color:var(--muted);text-align:center;margin-top:24px;lin
     }
     if (!capped && need === 0 && mins >= 45){
       b += '<div class="banner info"><strong>No fixed drinking plan needed</strong>' +
-           'Projected sweat loss sits entirely within the 2% body mass envelope. Drink to thirst. ' +
+           'Projected sweat loss sits entirely within the 2% body mass envelope, the stricter end of the 2 to 3% range. Drink to thirst. ' +
            'Sustained intake above your sweat rate, particularly of plain water, is the mechanism behind exercise-associated hyponatraemia.</div>';
     }
     if (mins > 150){
@@ -737,7 +744,8 @@ footer{font-size:.78rem;color:var(--muted);text-align:center;margin-top:24px;lin
 
     plan = {
       weight:weight, dist:dist, pSec:pSec, hrs:hrs, temp:temp, sun:sun, sIdx:sIdx,
-      sweatL:sweatL, maxDeficit:maxDeficit, recMl:recMl, mlHr:mlHr, capped:capped, cups:cups,
+      sweatL:sweatL, maxDeficit:maxDeficit, maxDeficitHi:maxDeficitHi, recMl:recMl, recMlLo:recMlLo,
+      mlHr:mlHr, mlHrLo:mlHrLo, capped:capped, cups:cups, cupsLo:cupsLo,
       cLoR:cLoR, cHiR:cHiR, cRate:cRate, doses:doses, naMode:naMode, naTxt:naTxt
     };
     renderSodium();
@@ -757,9 +765,9 @@ footer{font-size:.78rem;color:var(--muted);text-align:center;margin-top:24px;lin
       "Projected time: " + fmtTime(plan.hrs),
       "Conditions: " + plan.temp + " C" + (plan.sun ? ", humid or full sun" : "") + ", " + SWEAT[plan.sIdx].name.toLowerCase() + " sweat rate",
       "Estimated sweat loss: " + plan.sweatL.toFixed(2) + " L",
-      "Allowable 2% deficit: " + plan.maxDeficit.toFixed(2) + " L",
-      "Fluid: " + round50(plan.recMl) + " mL total, approx " + round50(plan.mlHr) + " mL/hr" + (plan.capped ? " (capped at gut limit)" : ""),
-      "Cups at 90 mL: " + (Math.round(plan.cups*10)/10),
+      "Allowable 2-3% deficit: " + plan.maxDeficit.toFixed(2) + " to " + plan.maxDeficitHi.toFixed(2) + " L",
+      "Fluid: " + rng(round50(plan.recMlLo), round50(plan.recMl)) + " mL total, approx " + rng(round50(plan.mlHrLo), round50(plan.mlHr)) + " mL/hr" + (plan.capped ? " (capped at gut limit)" : ""),
+      "Cups at 90 mL: " + rng(Math.round(plan.cupsLo*10)/10, Math.round(plan.cups*10)/10),
       "Carbohydrate: " + (plan.cHiR === 0 ? "none" : plan.cLoR + " to " + plan.cHiR + " g, " + plan.cRate),
       "Gel doses: " + plan.doses + " x " + THIRD_G + " g",
       "Sodium target: " + plan.naTxt,
